@@ -2,6 +2,7 @@
 import streamlit as st
 import requests
 from datetime import date
+from streamlit_mic_recorder import speech_to_text
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
@@ -31,7 +32,6 @@ if "history" not in st.session_state:
     st.session_state.history = []
 
 # ---------------- LANGUAGES ----------------
-
 languages = [
     "Afrikaans", "Albanian", "Amharic", "Arabic",
     "Armenian", "Assamese", "Azerbaijani", "Basque",
@@ -62,6 +62,42 @@ languages = [
     "Welsh", "Xhosa", "Yiddish", "Yoruba",
     "Zulu"
 ]
+
+# ---------------- SPEECH LANGUAGES ----------------
+speech_language_codes = {
+    "Afrikaans": "af-ZA",
+    "Arabic": "ar-SA",
+    "Bengali": "bn-IN",
+    "Chinese Simplified": "zh-CN",
+    "Chinese Traditional": "zh-TW",
+    "Dutch": "nl-NL",
+    "English": "en-US",
+    "French": "fr-FR",
+    "German": "de-DE",
+    "Gujarati": "gu-IN",
+    "Hindi": "hi-IN",
+    "Indonesian": "id-ID",
+    "Italian": "it-IT",
+    "Japanese": "ja-JP",
+    "Kannada": "kn-IN",
+    "Korean": "ko-KR",
+    "Malayalam": "ml-IN",
+    "Marathi": "mr-IN",
+    "Nepali": "ne-NP",
+    "Odia": "or-IN",
+    "Persian": "fa-IR",
+    "Portuguese": "pt-PT",
+    "Punjabi": "pa-IN",
+    "Russian": "ru-RU",
+    "Spanish": "es-ES",
+    "Tamil": "ta-IN",
+    "Telugu": "te-IN",
+    "Thai": "th-TH",
+    "Turkish": "tr-TR",
+    "Ukrainian": "uk-UA",
+    "Urdu": "ur-PK",
+    "Vietnamese": "vi-VN"
+}
 
 # ---------------- AI TRANSLATION ----------------
 def translate_text(text, source, target):
@@ -258,6 +294,7 @@ with c1:
 with c2:
     st.write("")
     st.write("")
+
     if st.button("⇄", help="Swap languages"):
         if source != "Auto Detect":
             current_source = st.session_state.source_language
@@ -284,12 +321,34 @@ left, right = st.columns(2)
 with left:
     st.markdown("**Original Text**")
 
+    speech_language = (
+        "en-US" if source == "Auto Detect"
+        else speech_language_codes.get(source, "en-US")
+    )
+
+    st.caption(
+        "🎤 Voice input: allow microphone access when your browser asks."
+    )
+
+    spoken_text = speech_to_text(
+        language=speech_language,
+        start_prompt="🎤 Start speaking",
+        stop_prompt="⏹️ Stop speaking",
+        just_once=True,
+        use_container_width=True,
+        key="lingua_voice_input"
+    )
+
+    if spoken_text:
+        st.session_state["input_text"] = spoken_text
+
     user_text = st.text_area(
         "Enter text here",
         height=220,
         max_chars=MAX_CHARACTERS,
-        placeholder="Type or paste your text here...",
-        label_visibility="collapsed"
+        placeholder="Type, paste, or use the microphone...",
+        label_visibility="collapsed",
+        key="input_text"
     )
 
     st.caption(f"Maximum {MAX_CHARACTERS} characters")
@@ -358,11 +417,8 @@ if st.button("✨ Translate Now", use_container_width=True):
                 st.success("Translation completed successfully!")
                 st.rerun()
 
-        except requests.exceptions.RequestException:
-            st.error(
-                "Translation service unavailable. "
-                "Please check your connection and try again."
-            )
+        except requests.exceptions.RequestException as error:
+            st.error(f"Translation API Error: {error}")
 
         except Exception as error:
             st.error(f"Translation failed: {error}")
